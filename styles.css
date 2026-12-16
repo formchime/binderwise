@@ -1,0 +1,31 @@
+/* Import preview */
+.binderwise-preview .binderwise-stats { color: var(--text-muted); margin-top: 0; }
+.binderwise-preview .binderwise-warnings { margin: 0 0 var(--size-4-3); padding-left: 1.2em; color: var(--text-normal); font-size: var(--font-ui-small); }
+.binderwise-preview .binderwise-warnings li { margin-bottom: 4px; }
+.binderwise-preview-text { margin: var(--size-4-2) 0; }
+.binderwise-preview-text summary { cursor: pointer; color: var(--text-muted); font-size: var(--font-ui-small); }
+.binderwise-preview-text pre { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--font-ui-smaller); background: var(--background-secondary); border-radius: var(--radius-s); padding: var(--size-4-2); user-select: text; }
+.binderwise-suggestion-note { color: var(--text-muted); font-size: var(--font-ui-smaller); margin-top: 2px; }
+.binderwise-file-input { display: none; }
+.binderwise-settings .setting-item-description { line-height: 1.45; }
+
+/* Purchase consent block (same layout and contrast fixes as Passagewise) */
+.iw-consent-block { display: flex; flex-direction: column; align-items: flex-start; margin-top: var(--size-4-2); }
+.iw-consent { display: flex; align-items: flex-start; gap: var(--size-4-2); min-height: 44px; padding: 12px 0; box-sizing: border-box; cursor: pointer; }
+.iw-consent input[type="checkbox"] { margin: 0.2em 0 0; flex: none; }
+.iw-consent-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.iw-consent-link { color: var(--text-accent); text-decoration: underline; }
+.theme-light .iw-consent-link { color: color-mix(in srgb, var(--text-accent) 65%, var(--text-normal)); }
+.iw-buy-button { margin-top: 8px; }
+.iw-buy-button[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.iw-consent-hint { margin-top: 6px; color: var(--text-muted); font-size: var(--font-ui-small); }
+.iw-consent-hint.iw-consent-hint-error { color: var(--text-error); }
+.theme-light .iw-consent-hint.iw-consent-hint-error { color: color-mix(in srgb, var(--text-error) 80%, var(--text-normal)); }
+.theme-dark .iw-consent-hint.iw-consent-hint-error { color: color-mix(in srgb, var(--text-error) 85%, var(--text-normal)); }
+.iw-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.iw-consent input[type="checkbox"]:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
+
+.binderwise-preview .binderwise-where { color: var(--text-muted); font-size: var(--font-ui-small); }
+.binderwise-pro-box { border-left: 3px solid var(--interactive-accent); padding: var(--size-4-1) var(--size-4-3); margin: var(--size-4-2) 0; background: var(--background-secondary); border-radius: var(--radius-s); }
+.binderwise-pro-box p { margin: var(--size-4-1) 0; }
+.binderwise-pro-box .setting-item { border-top: none; padding: var(--size-4-1) 0; }
