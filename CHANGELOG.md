@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- License activation and validation requests now send the `Polar-Version: 2026-10` header, so they keep using the current Polar API version after Polar switches unversioned requests to 2027-01 on January 11, 2027. No change to license behavior.
+
 ## 0.1.1 – 2026-12-16
 
 - Binderwise Pro is on sale: US$12 once, through the checkout on formchime.com. Settings shows **Buy Pro** outside Japan, and license keys can be activated.

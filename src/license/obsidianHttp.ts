@@ -8,6 +8,7 @@ export const obsidianHttpPost: HttpPost = async (url, body) => {
 		url,
 		method: 'POST',
 		contentType: 'application/json',
+		headers: { 'Polar-Version': '2026-10' },
 		body: JSON.stringify(body),
 		throw: false, // we want 4xx bodies, not exceptions
 	});

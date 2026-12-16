@@ -56,7 +56,7 @@ const MORE_PLUGINS = [
 const PRO_SUMMARY = 'synopses, labels, status, keywords and custom metadata as properties; document notes; comments and inline annotations; internal links as wikilinks; snapshots';
 
 const httpPost: HttpPost = async (url, body) => {
-	const res = await requestUrl({ url, method: 'POST', contentType: 'application/json', body: JSON.stringify(body), throw: false });
+	const res = await requestUrl({ url, method: 'POST', contentType: 'application/json', headers: { 'Polar-Version': '2026-10' }, body: JSON.stringify(body), throw: false });
 	let json: unknown = null;
 	try { json = res.json; } catch { json = null; }
 	return { status: res.status, json };
