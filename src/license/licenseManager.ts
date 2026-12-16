@@ -5,10 +5,10 @@ const DAY = 24 * 60 * 60 * 1000;
 export const DEFAULT_LICENSE_CONFIG: LicenseConfig = {
 	// FormChime Polar organization (shared with Streakwise, Docxwise and Passagewise; public, safe to ship).
 	organizationId: '189678f8-c892-4af0-8586-0bf2a6873e02',
-	// Binderwise Pro (one-time US$12): NOT CREATED IN POLAR YET. Empty ids keep Pro locked ("not on sale yet").
+	// Binderwise Pro (one-time US$12), Polar product 092059f7-f20d-4492-af68-e76e781880f5, created 2026-12-16.
 	// The benefit_id check means keys of other FormChime products can never unlock Binderwise Pro.
-	productId: '',
-	benefitId: '',
+	productId: '092059f7-f20d-4492-af68-e76e781880f5',
+	benefitId: '44fca629-2d8c-4cb7-b8bd-7a522c900a8b',
 	useActivations: true, // 5 activations per key, keys never expire (same as Passagewise)
 	portalUrl: 'https://polar.sh/formchime/portal',
 	apiBase: 'https://api.polar.sh',

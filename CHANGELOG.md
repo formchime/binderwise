@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.1.0 (release candidate, not published) – 2026-12-16
+## 0.1.1 – 2026-12-16
+
+- Binderwise Pro is on sale: US$12 once, through the checkout on formchime.com. Settings shows **Buy Pro** outside Japan, and license keys can be activated.
+- README: install from Obsidian's community directory (Settings → Community plugins → Browse → Binderwise), or by hand from the GitHub release.
+
+## 0.1.0 – 2026-12-16
 
 First version.
 

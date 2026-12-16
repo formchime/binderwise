@@ -264,13 +264,15 @@ if (realOk) {
 
 /* ---------- License ---------- */
 
-test('License: Pro stays locked until the Polar product exists', async () => {
-	eq(CHECKOUT_READY, false, 'checkout must stay closed until the gate entry exists');
+test('License: checkout is open and the shipped config carries the Binderwise Pro ids', async () => {
+	eq(CHECKOUT_READY, true, 'checkout opened 2026-12-16');
 	has(CHECKOUT_URL, 'product=binderwise-pro');
+	eq(DEFAULT_LICENSE_CONFIG.productId, '092059f7-f20d-4492-af68-e76e781880f5', 'Binderwise Pro product id');
+	eq(DEFAULT_LICENSE_CONFIG.benefitId, '44fca629-2d8c-4cb7-b8bd-7a522c900a8b', 'Binderwise Pro license benefit id');
 	const lm = new LicenseManager({ ...EMPTY_LICENSE }, DEFAULT_LICENSE_CONFIG, async () => ({ status: 200, json: {} }), () => Date.now(), async () => {}, () => 0);
 	const st = await lm.activate('SOME-KEY', 'x');
-	assert(!lm.isPro(), 'no Pro without ids');
-	has(st.message ?? '', 'Binderwise Pro is not on sale yet');
+	assert(!lm.isPro(), 'an unconfirmed key does not unlock Pro');
+	lacks(st.message ?? '', 'not on sale yet');
 	for (const other of ['3666066b-cdd2-464e-91ff-d4c03f98a91b', 'b91d76b3-34c4-443c-ad8a-c9e8264bee8a', '5ec5a70e-bb98-4923-b040-5c5679f9daa8', '3ee8f2d9-246f-4e6f-8c5e-e4336400503a'])
 		assert(DEFAULT_LICENSE_CONFIG.benefitId !== other, 'benefit must not be another FormChime plugin\'s');
 });

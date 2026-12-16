@@ -4,13 +4,11 @@ Import a Scrivener project into Obsidian as folders and Markdown notes, in the s
 
 **Optional payments.** Importing the text, folders, formatting, footnotes, images and research files of a project is free, with no time limit. An optional one-time Pro upgrade also keeps synopses, labels, status, keywords and custom metadata, document notes, comments and inline annotations, internal links and snapshots. See [Pro](#pro) below.
 
-> Binderwise is not released yet. It is not in the Obsidian community directory, and Pro is not on sale yet.
-
 ## Install
 
-Once Binderwise is in the community directory: in Obsidian, open **Settings → Community plugins → Browse**, search for **Binderwise**, then choose **Install** and **Enable**.
+In Obsidian, open **Settings → Community plugins → Browse**, search for **Binderwise**, then choose **Install** and **Enable**.
 
-To install by hand, put `main.js`, `manifest.json` and `styles.css` from the release in `.obsidian/plugins/binderwise/` inside your vault, then enable Binderwise under **Settings → Community plugins**.
+To install by hand, download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/formchime/binderwise/releases/latest), put them in `.obsidian/plugins/binderwise/` inside your vault, then enable Binderwise under **Settings → Community plugins**.
 
 ## Before you import: make a zip of the project
 
@@ -64,7 +62,7 @@ Not imported: text colours, fonts, highlights, tables drawn in Scrivener (not ch
 
 ## Pro
 
-Binderwise Pro is planned as a one-time purchase of US$12 (plus tax where it applies), with no subscription. **Pro is not on sale yet.** It adds the Pro rows in the table above. Each Pro feature can be switched off in settings. The free features will stay free.
+Binderwise Pro is a one-time purchase of US$12 (plus tax where it applies), with no subscription. Details and the buy button are on the [Binderwise page](https://formchime.com/binderwise/#pro). It adds the Pro rows in the table above. Each Pro feature can be switched off in settings. The free features will stay free.
 
 When a project you import has synopses, metadata, document notes, comments, internal links or snapshots, the preview says how many, and offers **See Binderwise Pro**.
 
@@ -73,15 +71,14 @@ Pro will not be sold in Japan. After you buy, Polar emails you a license key; pa
 ## Network use
 
 - Importing never uses the network. Projects are read and converted on your device and never uploaded. A zip or folder picked from your device is read once and is not copied into your vault.
-- Pro license (only after Pro is on sale, and only after you enter a key and press **Activate**): the key, the FormChime Polar organization ID, an activation ID and a device label such as `Obsidian – macOS – a1b2` are sent to Polar (`api.polar.sh`) to activate and validate the key, then at most once a day. **Remove** sends the key and activation ID to Polar to free the device slot. A key is accepted only if Polar reports the Binderwise Pro license benefit (`benefit_id` check), so keys for other FormChime products do not unlock Pro. Pro keeps working offline for 7 days after the last successful check.
-- In this build, checkout is switched off and no Polar product exists, so license keys cannot be activated.
-- Opening the settings tab without an active key would call `https://formchime.com/api/region` to decide whether to show Buy Pro (it is not sold in Japan). In this build that request is not made, because checkout is switched off. The server would see only your IP address and store nothing.
+- Pro license (only after you enter a key and press **Activate**): the key, the FormChime Polar organization ID, an activation ID and a device label such as `Obsidian – macOS – a1b2` are sent to Polar (`api.polar.sh`) to activate and validate the key, then at most once a day. **Remove** sends the key and activation ID to Polar to free the device slot. A key is accepted only if Polar reports the Binderwise Pro license benefit (`benefit_id` check), so keys for other FormChime products do not unlock Pro. Pro keeps working offline for 7 days after the last successful check.
+- Opening the settings tab without an active key calls `https://formchime.com/api/region` to decide whether to show Buy Pro (it is not sold in Japan). The server sees only your IP address and stores nothing.
 - No telemetry, analytics or ads. Project contents, note contents, file names and vault names are never sent anywhere.
 - The license key is kept in Obsidian Keychain (Obsidian 1.11.4+), otherwise in this plugin's `data.json`.
 
 ## Accounts
 
-No account is needed to use the plugin. When Pro goes on sale, buying happens on Polar's checkout page (Polar is the merchant of record), which asks for an email address for the receipt and license key.
+No account is needed to use the plugin. Buying Pro happens on Polar's checkout page (Polar is the merchant of record), which asks for an email address for the receipt and license key.
 
 ## More from Smallbench Labs
 

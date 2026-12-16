@@ -3,10 +3,10 @@
  * Never link a Polar checkout page directly: the gate blocks Japan and
  * creates the Polar checkout server-side.
  */
-// NOT OPEN YET: gate entry 'binderwise-pro' and the Polar product do not exist. Flip CHECKOUT_READY only after both are live and tested. Buy Pro is shown in settings only after /api/region
+// Open since 2026-12-16 (gate entry 'binderwise-pro', Polar product created). Buy Pro is shown in settings only after /api/region
 // allows the region (not sold in Japan, same as the other FormChime plugins).
 export const CHECKOUT_URL = 'https://formchime.com/api/checkout?product=binderwise-pro';
-export const CHECKOUT_READY: boolean = false;
+export const CHECKOUT_READY: boolean = true;
 export const REGION_URL = 'https://formchime.com/api/region';
 
 export type HttpGetJson = (url: string) => Promise<{ status: number; json: unknown }>;

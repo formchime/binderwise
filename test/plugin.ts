@@ -41,7 +41,7 @@ void (async () => {
 	await plugin.onload();
 	const ids = (plugin as unknown as { commands: Array<{ id: string }> }).commands.map((c) => c.id);
 	assert(ids.join(',') === 'import-project,import-open-zip,open-pro-settings', 'commands: ' + ids.join(','));
-	assert(CHECKOUT_READY === false, 'checkout stays closed until the gate entry exists');
+	assert(CHECKOUT_READY === true, 'checkout opened 2026-12-16');
 	assert(!plugin.isPro(), 'free by default');
 
 	// Preview reads the project but writes nothing.
