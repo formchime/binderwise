@@ -117,3 +117,18 @@ The real-project tests use third-party sample projects kept outside this folder,
 MIT. Copyright (c) 2026 Smallbench Labs. See [LICENSE](LICENSE).
 
 Scrivener is a trademark of Literature & Latte Ltd. Binderwise is not affiliated with or endorsed by Literature & Latte.
+
+## Other FormChime plugins
+
+Step by step, with screenshots: [How to move a Scrivener project to Obsidian](https://formchime.com/scrivener-to-obsidian/).
+
+Other plugins from FormChime, each with a free version:
+
+- [Importwise](https://formchime.com/importwise/): imports Word `.docx` files (including Google Docs downloads) as clean Markdown notes. [Guide](https://formchime.com/import-word-to-obsidian/)
+- [Docxwise](https://formchime.com/docxwise/): exports an Obsidian note, a folder or linked notes to a clean `.docx` file. [Guide](https://formchime.com/obsidian-to-word/)
+- [Passagewise](https://formchime.com/passagewise/): imports Kindle, Kobo, KOReader and Moon+ Reader highlights into one note per book. [Guide](https://formchime.com/kobo-highlights-to-obsidian/)
+- [Streakwise](https://formchime.com/streakwise/): turns the habits in your daily notes into a heatmap and streak tracker. [Guide](https://formchime.com/obsidian-writing-streak/)
+- [Sheetwise](https://formchime.com/sheetwise/): imports an Excel or CSV file as a Markdown table and exports a Markdown table to `.xlsx`. [Guide](https://formchime.com/excel-to-obsidian/)
+- [Mapwise](https://formchime.com/mapwise/): shows a note as a mind map built from its headings and lists. [Guide](https://formchime.com/obsidian-mind-map/)
+
+Using more than one? The [Obsidian Pro bundle](https://formchime.com/obsidian-bundle/) unlocks Streakwise, Docxwise, Passagewise and Importwise Pro for US$39 once instead of US$55.
