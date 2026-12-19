@@ -3,7 +3,7 @@ import { join, relative } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
 import { DOMParser } from '@xmldom/xmldom';
 import { parseRtf, toMarkdown, escapeMd, MdOptions } from '../src/rtf';
-import { filesFromZip, openProject, planImport, summarize, ImportOptions, ProjectFiles, ProjectOpenError, Plan, PlannedNote, isoDate, safeName } from '../src/project';
+import { filesFromZip, openProject, planImport, summarize, proPreviewLines, ImportOptions, ProjectFiles, ProjectOpenError, Plan, PlannedNote, isoDate, safeName } from '../src/project';
 import { LicenseManager, DEFAULT_LICENSE_CONFIG } from '../src/license/licenseManager';
 import { EMPTY_LICENSE, HttpPost } from '../src/license/types';
 import { checkRegion, CHECKOUT_READY, CHECKOUT_URL } from '../src/license/checkout';
@@ -23,7 +23,7 @@ const xml = { parse: (s: string) => new DOMParser().parseFromString(s, 'applicat
 const md = (rtf: string, o: Partial<MdOptions> = {}) => toMarkdown(parseRtf(rtf), { keepComments: true, keepLinks: true, resolveItem: (id) => 'Notes/' + id, comment: () => null, image: (i) => '<IMG' + i + '>', underline: true, ...o }).md;
 const FREE: ImportOptions['pro'] = { metadata: false, comments: false, links: false, snapshots: false, docNotes: false };
 const PRO: ImportOptions['pro'] = { metadata: true, comments: true, links: true, snapshots: true, docNotes: true };
-const opts = (pro: ImportOptions['pro'], extra: Partial<ImportOptions> = {}): ImportOptions => ({ folder: 'Imports', numberPrefix: true, includeResearch: true, includeTrash: false, underline: true, pro, ...extra });
+const opts = (pro: ImportOptions['pro'], extra: Partial<ImportOptions> = {}): ImportOptions => ({ folder: 'Imports', numberPrefix: true, includeResearch: true, includeTrash: false, underline: true, sceneNav: false, wordCount: false, pro, ...extra });
 const note = (plan: Plan, end: string) => { const n = plan.entries.find((e): e is PlannedNote => e.kind === 'note' && e.path.endsWith(end)); assert(n, 'no note ending ' + end + ' in ' + plan.entries.map((e) => e.path).join(', ')); return n; };
 
 /* ---------- RTF ---------- */
@@ -150,10 +150,71 @@ test('Project: free import keeps text, order, files; Pro items are counted, not 
 	has(s.proLines.join('|'), '1 synopsis'); has(s.proLines.join('|'), '1 document note'); has(s.proLines.join('|'), '1 comment');
 	has(s.proLines.join('|'), '1 internal link'); has(s.proLines.join('|'), '1 snapshot'); has(s.proLines.join('|'), 'labels, status or keywords on 1 document');
 	has(s.notes.join(' '), 'Trash (1 items)');
+	eq(s.heading, 'Novel · Scrivener 3');
+	has(s.detail, 'Draft:'); has(s.detail, 'Research:');
+	has(s.binder.join('\n'), 'Manuscript'); has(s.binder.join('\n'), 'Arrival: the "dock"');
+	has(s.binder.join('\n'), 'Trash (not imported)');
 	const index = note(plan, 'Novel - manuscript order.md');
 	// A folder without its own note is listed as plain text; its documents are links.
 	has(index.content, '- Chapter One\n');
 	has(index.content, '    - [[Imports/Novel/Manuscript/01 Chapter One/01 Arrival the dock|Arrival: the "dock"]]');
+	has(index.content, '2 scenes');
+	eq(plan.mocPath, 'Imports/Novel/Novel - manuscript order.md');
+	eq(plan.sections.draft.documents, 2);
+	assert(plan.sections.research.documents >= 1 && plan.sections.research.files >= 1, 'research counts ' + JSON.stringify(plan.sections.research));
+});
+
+test('Project: dry-run binder preview stays local and lists Draft vs Research', async () => {
+	const p = await openProject(filesFromZip(syntheticZip()), xml);
+	const plan = await planImport(p, opts(FREE), () => false);
+	eq(plan.projectName, 'Novel');
+	eq(plan.version, 3);
+	assert(plan.binder.some((b) => b.title === 'Manuscript' && b.kind === 'folder' && b.depth === 0), JSON.stringify(plan.binder));
+	assert(plan.binder.some((b) => b.title === 'Research' && b.kind === 'folder'), 'research folder in binder');
+	assert(plan.binder.some((b) => b.title === 'Ships' && b.kind === 'document' && (b.words ?? 0) > 0), 'research document words');
+	assert(plan.binder.some((b) => b.kind === 'file' && b.title === 'Harbor map'), 'research pdf in binder');
+	const skipped = await planImport(p, opts(FREE, { includeResearch: false }), () => false);
+	assert(skipped.binder.some((b) => b.kind === 'skipped' && /Research/.test(b.title)), JSON.stringify(skipped.binder));
+	eq(skipped.sections.research.documents, 0);
+});
+
+test('Project: scene navigation, word counts and richer manuscript order', async () => {
+	const p = await openProject(filesFromZip(syntheticZip()), xml);
+	const plan = await planImport(p, opts(FREE, { sceneNav: true, wordCount: true }), () => false);
+	const arrival = note(plan, '01 Arrival the dock.md').content;
+	const night = note(plan, '02 Night.md').content;
+	const ships = note(plan, '02 Ships.md').content;
+	has(arrival, 'word_count:');
+	has(arrival, '[[Imports/Novel/Novel - manuscript order|Manuscript order]]');
+	has(arrival, '[[Imports/Novel/Manuscript/01 Chapter One/02 Night|Night]] →');
+	lacks(arrival, '←');
+	has(night, '← [[Imports/Novel/Manuscript/01 Chapter One/01 Arrival the dock|Arrival: the "dock"]]');
+	has(night, 'Manuscript order');
+	lacks(night, '→');
+	lacks(ships, 'Manuscript order');
+	lacks(ships, '←');
+	const index = note(plan, 'Novel - manuscript order.md').content;
+	has(index, '2 scenes');
+	has(index, 'words');
+	const off = await planImport(p, opts(FREE, { sceneNav: false, wordCount: false }), () => false);
+	lacks(note(off, '01 Arrival the dock.md').content, 'Manuscript order');
+	eq(note(off, '01 Arrival the dock.md').content.startsWith('---'), false, 'word count off leaves free notes without properties');
+});
+
+test('Project: free preview shows Pro samples without writing them', async () => {
+	const p = await openProject(filesFromZip(syntheticZip()), xml);
+	const plan = await planImport(p, opts(FREE), () => false);
+	const samples = proPreviewLines(plan, FREE).join('\n');
+	has(samples, 'Synopsis · Arrival: the "dock": Mara reaches the harbor.');
+	has(samples, 'label Action'); has(samples, 'status First Draft'); has(samples, 'keywords harbor');
+	has(samples, 'Document notes · Arrival: the "dock":');
+	has(samples, 'Snapshots · Arrival: the "dock": 1');
+	lacks(note(plan, '01 Arrival the dock.md').content, 'Mara reaches the harbor.');
+	lacks(note(plan, '01 Arrival the dock.md').content, 'Check tide tables.');
+	eq(proPreviewLines(plan, PRO).length, 0);
+	const pro = await planImport(p, opts(PRO, { wordCount: true }), () => false);
+	has(note(pro, '01 Arrival the dock.md').content, '---\nword_count:');
+	has(note(pro, '01 Arrival the dock.md').content, 'synopsis: "Mara reaches the harbor."');
 });
 
 test('Project: Pro keeps metadata, comments, links, notes and snapshots', async () => {
