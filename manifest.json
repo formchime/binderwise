@@ -1,7 +1,7 @@
 {
 	"id": "binderwise",
 	"name": "Binderwise",
-	"version": "0.1.2",
+	"version": "0.2.0",
 	"minAppVersion": "1.5.7",
 	"description": "Import Scrivener 3 and 2 projects as notes and folders in binder order, with formatting, footnotes, images and research files. Works on desktop and mobile.",
 	"author": "Smallbench Labs",

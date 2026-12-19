@@ -24,13 +24,15 @@ Binderwise reads Scrivener 3 and Scrivener 2 projects. Scrivener 1 projects are 
 
 1. Run **Binderwise: Import a Scrivener project** from the command palette, or click the ribbon icon.
 2. Choose the zip backup on this device, the `.scriv` folder (desktop), or a zip that is already in your vault. You can also right-click a `.zip` file in the file explorer and choose **Import as Scrivener project**.
-3. Check the preview. It shows how many notes, folders and files will be created, where they will go, and anything the free version leaves out.
-4. Press **Import**.
+3. Check the preview. It names the project, splits Draft and Research counts, lists how many notes, folders and files will be created, shows a binder tree with word counts, and says where the files will go. Anything the free version leaves out is listed, with short samples of the Pro-only material.
+4. Press **Import**. After import, the manuscript-order note opens so you can jump into any scene.
 
 What you get:
 
 - One folder per project, named after the project. Inside it, the binder becomes folders and notes, with `01`, `02`… in front of names so the file list keeps Scrivener's order. You can turn the numbers off in settings.
-- A note named `<project> - manuscript order.md` that lists the Draft (manuscript) documents in binder order, as links.
+- A note named `<project> - manuscript order.md` that lists the Draft (manuscript) documents in binder order, as links, with scene and word totals.
+- Previous, Manuscript order and Next links at the end of each Draft note, so you can read in binder order. You can turn these off in settings.
+- A `word_count` property on each note. You can turn this off in settings.
 - PDFs, images and other research files copied into the matching folders.
 - Nothing is overwritten. If the project folder already exists, the new import goes into `<project> 2`.
 
@@ -47,6 +49,8 @@ What you get:
 | Web links | Markdown links | ✓ | ✓ |
 | Pictures in the text (PNG, JPEG) | Saved as attachments, linked | ✓ | ✓ |
 | PDF, image and media items in Research | Copied as files | ✓ | ✓ |
+| Word count of each document | `word_count` property | ✓ | ✓ |
+| Draft reading order | Previous / next links on Draft notes | ✓ | ✓ |
 | Synopsis | `synopsis` property | | ✓ |
 | Label, status, keywords (including nested keywords) | `label`, `status`, `keywords` properties | | ✓ |
 | Custom metadata | One property per field | | ✓ |
@@ -64,7 +68,7 @@ Not imported: text colours, fonts, highlights, tables drawn in Scrivener (not ch
 
 Binderwise Pro is a one-time purchase of US$12 (plus tax where it applies), with no subscription. Details and the buy button are on the [Binderwise page](https://formchime.com/binderwise/#pro). It adds the Pro rows in the table above. Each Pro feature can be switched off in settings. The free features will stay free.
 
-When a project you import has synopses, metadata, document notes, comments, internal links or snapshots, the preview says how many, and offers **See Binderwise Pro**.
+When a project you import has synopses, metadata, document notes, comments, internal links or snapshots, the preview says how many, shows short samples of that material, and offers **See Binderwise Pro**. The free import still writes only the text.
 
 Pro will not be sold in Japan. After you buy, Polar emails you a license key; paste it into the plugin's settings and press **Activate**. One key works on up to 5 devices.
 

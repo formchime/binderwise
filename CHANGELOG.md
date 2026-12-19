@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- The import preview now names the project, splits Draft vs Research counts, and shows a binder tree with word counts before anything is written.
+- Draft notes can end with Previous, Manuscript order and Next links, in binder order. Each note can carry a `word_count` property. Both are on by default and can be turned off in settings.
+- The manuscript-order note lists scene and word totals, and opens after import (the first note still opens if that option is off).
+- When a free import finds synopses, labels, status, keywords, document notes or snapshots, the preview shows short samples of what Pro would keep. Nothing extra is written.
+
 ## 0.1.2
 
 - License activation and validation requests now send the `Polar-Version: 2026-10` header, so they keep using the current Polar API version after Polar switches unversioned requests to 2027-01 on January 11, 2027. No change to license behavior.

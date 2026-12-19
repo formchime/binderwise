@@ -48,8 +48,12 @@ void (async () => {
 	const plan = await plugin.importSource(zipSource('Novel.zip', novelZip()));
 	assert(plan, 'plan built: ' + notices.join(' | '));
 	assert(app.vault.files.size === 0, 'preview must not write');
+	assert(plan!.projectName === 'Novel' && plan!.binder.length > 0, 'preview includes project and binder');
+	assert(plan!.proPreview.synopses.some((s) => s.text.includes('Mara arrives')), 'free preview samples synopsis without writing it');
+	assert(plan!.sections.draft.documents === 2 && plan!.sections.research.files === 1, 'draft vs research counts');
 
-	const first = await plugin.writePlan(plan!);
+	const written = await plugin.writePlan(plan!);
+	const first = written.first;
 	const paths = [...app.vault.files.keys()].sort();
 	assert(paths.includes('Novel/Draft/01 Opening.md') && paths.includes('Novel/Draft/02 Opening.md'), 'numbered notes, duplicate titles kept: ' + paths.join(', '));
 	assert(paths.includes('Novel/Research/01 Map.png'), 'research image copied: ' + paths.join(', '));
@@ -57,8 +61,13 @@ void (async () => {
 	const opening = (app.vault.getAbstractFileByPath('Novel/Draft/01 Opening.md') as TFile).data as string;
 	assert(opening.includes('The **harbor** at dawn.'), 'formatting: ' + opening);
 	assert(!opening.includes('\uFDD0') && /!\[\[Opening-1\.png\]\]/.test(opening), 'image saved and linked: ' + opening);
-	assert(!opening.startsWith('---'), 'free import has no properties');
+	assert(opening.includes('word_count:'), 'free import keeps word count: ' + opening);
+	assert(!opening.includes('synopsis:') && !opening.includes('status:'), 'free import has no Pro properties');
+	assert(opening.includes('Manuscript order') && opening.includes('02 Opening'), 'scene navigation on first draft note: ' + opening);
+	assert(written.moc && written.moc.path === 'Novel/Novel - manuscript order.md', 'manuscript note returned');
 	assert(first && first.path === 'Novel/Draft/01 Opening.md', 'first note ' + first?.path);
+	const moc = (app.vault.getAbstractFileByPath('Novel/Novel - manuscript order.md') as TFile).data as string;
+	assert(moc.includes('2 scenes'), 'manuscript summary: ' + moc);
 
 	// Importing again never overwrites: the project gets a new folder.
 	const again = await plugin.importSource(zipSource('Novel.zip', novelZip()));

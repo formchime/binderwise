@@ -169,6 +169,10 @@ export interface ImportOptions {
 	includeResearch: boolean;
 	includeTrash: boolean;
 	underline: boolean;
+	/** Previous / manuscript / next links on Draft notes, in binder order. */
+	sceneNav: boolean;
+	/** word_count property on each imported note. */
+	wordCount: boolean;
 	/** Pro features, already AND-ed with the license. */
 	pro: { metadata: boolean; comments: boolean; links: boolean; snapshots: boolean; docNotes: boolean };
 }
@@ -179,14 +183,32 @@ export interface PlannedFile { kind: 'file'; path: string; data: Uint8Array }
 export type Planned = PlannedFolder | PlannedNote | PlannedFile;
 
 export interface Found { synopses: number; docNotes: number; comments: number; annotations: number; internalLinks: number; metadata: number; snapshots: number }
+export interface SectionCount { folders: number; documents: number; files: number; words: number }
+export interface BinderLine { depth: number; title: string; kind: 'folder' | 'document' | 'file' | 'skipped'; words?: number }
+export interface ProSynopsisSample { title: string; text: string }
+export interface ProMetaSample { title: string; label?: string; status?: string; keywords: string[] }
+export interface ProNoteSample { title: string; excerpt: string }
+export interface ProSnapshotSample { title: string; count: number }
+export interface ProPreview {
+	synopses: ProSynopsisSample[];
+	metadata: ProMetaSample[];
+	docNotes: ProNoteSample[];
+	snapshots: ProSnapshotSample[];
+}
 export interface Plan {
 	rootPath: string;
+	projectName: string;
+	version: 2 | 3;
 	entries: Planned[];
 	documents: number; folders: number; files: number; words: number; images: number; footnotes: number;
+	sections: { draft: SectionCount; research: SectionCount; other: SectionCount; trash: SectionCount };
+	binder: BinderLine[];
 	found: Found;
+	proPreview: ProPreview;
 	warnings: string[];
 	skipped: string[];
 	preview: string;
+	mocPath: string | null;
 }
 
 export function safeName(s: string, fallback = 'Untitled'): string {
@@ -201,9 +223,23 @@ export async function planImport(p: Project, o: ImportOptions, exists: (path: st
 	let rootPath = join(o.folder.replace(/^\/+|\/+$/g, ''), safeName(p.name, 'Scrivener project'));
 	if (exists(rootPath)) { let i = 2; while (exists(rootPath + ' ' + i)) i++; rootPath = rootPath + ' ' + i; }
 	const entries: Planned[] = [];
-	const plan: Plan = { rootPath, entries, documents: 0, folders: 0, files: 0, words: 0, images: 0, footnotes: 0,
-		found: { synopses: 0, docNotes: 0, comments: 0, annotations: 0, internalLinks: 0, metadata: 0, snapshots: 0 }, warnings: [], skipped: [], preview: '' };
+	const emptySection = (): SectionCount => ({ folders: 0, documents: 0, files: 0, words: 0 });
+	const plan: Plan = { rootPath, projectName: p.name, version: p.version, entries, documents: 0, folders: 0, files: 0, words: 0, images: 0, footnotes: 0,
+		sections: { draft: emptySection(), research: emptySection(), other: emptySection(), trash: emptySection() },
+		binder: [], found: { synopses: 0, docNotes: 0, comments: 0, annotations: 0, internalLinks: 0, metadata: 0, snapshots: 0 },
+		proPreview: { synopses: [], metadata: [], docNotes: [], snapshots: [] },
+		warnings: [], skipped: [], preview: '', mocPath: null };
 	entries.push({ kind: 'folder', path: rootPath });
+	const wordsById = new Map<string, number>();
+	const SAMPLE = 6;
+	const clip = (s: string, n = 180) => { const t = s.replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+	const pushSynopsis = (title: string, text: string) => { if (text && plan.proPreview.synopses.length < SAMPLE) plan.proPreview.synopses.push({ title, text: clip(text) }); };
+	const pushMeta = (it: BinderItem) => {
+		if (!(it.label || it.status || it.keywords.length) || plan.proPreview.metadata.length >= SAMPLE) return;
+		plan.proPreview.metadata.push({ title: it.title || 'Untitled', label: it.label, status: it.status, keywords: it.keywords.slice(0, 6) });
+	};
+	const pushDocNote = (title: string, text: string) => { if (text && plan.proPreview.docNotes.length < SAMPLE) plan.proPreview.docNotes.push({ title, excerpt: clip(text) }); };
+	const pushSnaps = (title: string, count: number) => { if (count && plan.proPreview.snapshots.length < SAMPLE) plan.proPreview.snapshots.push({ title, count }); };
 
 	// Pass 1: paths for every item, so internal links can point at notes created later.
 	interface Slot { item: BinderItem; dir: string; notePath: string | null; filePath: string | null; folderPath: string | null }
@@ -265,10 +301,22 @@ export async function planImport(p: Project, o: ImportOptions, exists: (path: st
 		}
 		if (!s.notePath) {
 			// Still count what Pro would keep, so the preview can say so.
-			if (partPath(p, it, 'synopsis')) plan.found.synopses++;
-			if (partPath(p, it, 'notes')) plan.found.docNotes++;
-			if (it.label || it.status || it.keywords.length || Object.keys(it.custom).length) plan.found.metadata++;
-			plan.found.snapshots += snapshotPaths(p, it).length;
+			const synSkip = partPath(p, it, 'synopsis');
+			if (synSkip) {
+				const synText = decoder(await p.files.read(synSkip)).trim();
+				if (synText) { plan.found.synopses++; pushSynopsis(it.title || 'Untitled', synText); }
+			}
+			const notesSkip = partPath(p, it, 'notes');
+			if (notesSkip) {
+				const notesText = toMarkdown(parseRtf(latin1(await p.files.read(notesSkip))), {
+					keepComments: false, keepLinks: false, resolveItem, underline: o.underline, comment: () => null, image: () => '',
+				}).md.trim();
+				if (notesText) { plan.found.docNotes++; pushDocNote(it.title || 'Untitled', notesText); }
+			}
+			if (it.label || it.status || it.keywords.length || Object.keys(it.custom).length) { plan.found.metadata++; pushMeta(it); }
+			const snapsSkip = snapshotPaths(p, it).length;
+			plan.found.snapshots += snapsSkip;
+			pushSnaps(it.title || 'Untitled', snapsSkip);
 			continue;
 		}
 		const stats: MdStats = emptyStats();
@@ -303,17 +351,20 @@ export async function planImport(p: Project, o: ImportOptions, exists: (path: st
 			keepComments: false, keepLinks: o.pro.links, resolveItem, underline: o.underline, comment: () => null, image: () => '',
 		}).md.trim() : '';
 		const hasMeta = !!(it.label || it.status || it.keywords.length || Object.keys(it.custom).length);
-		if (synopsis) plan.found.synopses++;
-		if (notes) plan.found.docNotes++;
-		if (hasMeta) plan.found.metadata++;
+		if (synopsis) { plan.found.synopses++; pushSynopsis(it.title || 'Untitled', synopsis); }
+		if (notes) { plan.found.docNotes++; pushDocNote(it.title || 'Untitled', notes); }
+		if (hasMeta) { plan.found.metadata++; pushMeta(it); }
 		plan.found.comments += stats.comments;
 		plan.found.annotations += stats.annotations;
 		plan.found.internalLinks += stats.internalLinks;
 		plan.footnotes += stats.footnotes;
 		plan.images += images.length;
 		plan.words += stats.words;
+		wordsById.set(it.id, stats.words);
+		plan.sections[sectionOf(p, it)].words += stats.words;
 
 		const props: string[] = [];
+		if (o.wordCount) props.push('word_count: ' + stats.words);
 		if (o.pro.metadata) {
 			if (synopsis) props.push('synopsis: ' + yamlStr(synopsis));
 			if (it.label) props.push('label: ' + yamlStr(it.label));
@@ -334,6 +385,7 @@ export async function planImport(p: Project, o: ImportOptions, exists: (path: st
 
 		const snaps = snapshotPaths(p, it);
 		plan.found.snapshots += snaps.length;
+		pushSnaps(it.title || 'Untitled', snaps.length);
 		if (snaps.length && o.pro.snapshots) {
 			const dir = unique(join(rootPath, 'Snapshots/' + safeName(it.title || 'Untitled')));
 			entries.push({ kind: 'folder', path: rootPath + '/Snapshots' }, { kind: 'folder', path: dir });
@@ -349,20 +401,58 @@ export async function planImport(p: Project, o: ImportOptions, exists: (path: st
 
 	// Manuscript order index (free): the Draft folder's documents as links, in binder order.
 	const draft = p.items.find((i) => i.type === 'DraftFolder');
+	const draftNotes: Array<{ path: string; title: string }> = [];
 	if (draft) {
 		const lines: string[] = [];
+		let scenes = 0, draftWords = 0;
 		const walk = (list: BinderItem[], depth: number) => {
 			for (const it of list) {
 				const target = resolveItem(it.id);
 				const title = (it.title || 'Untitled').replace(/[|\][]/g, ' ');
-				lines.push('    '.repeat(depth) + '- ' + (target ? '[[' + target + '|' + title + ']]' : title));
+				const words = wordsById.get(it.id);
+				const wordBit = words !== undefined ? ' · ' + words.toLocaleString('en-US') + (words === 1 ? ' word' : ' words') : '';
+				lines.push('    '.repeat(depth) + '- ' + (target ? '[[' + target + '|' + title + ']]' : title) + wordBit);
+				if (target && byId.get(it.id)?.notePath) {
+					draftNotes.push({ path: byId.get(it.id)!.notePath!, title: it.title || 'Untitled' });
+					scenes++;
+					draftWords += words ?? 0;
+				}
 				walk(it.children, depth + 1);
 			}
 		};
 		walk(draft.children, 0);
-		if (lines.length) entries.push({ kind: 'note', path: unique(join(rootPath, safeName(p.name) + ' - manuscript order.md')),
-			content: 'Manuscript order from the Scrivener binder (' + (draft.title || 'Draft') + ').\n\n' + lines.join('\n') + '\n', images: [] });
+		if (lines.length) {
+			const mocPath = unique(join(rootPath, safeName(p.name) + ' - manuscript order.md'));
+			plan.mocPath = mocPath;
+			const summary = scenes + (scenes === 1 ? ' scene' : ' scenes') + ' · ' + draftWords.toLocaleString('en-US') + ' words';
+			entries.push({ kind: 'note', path: mocPath,
+				content: 'Manuscript order from the Scrivener binder (' + (draft.title || 'Draft') + ').\n\n' + summary + '\n\n' + lines.join('\n') + '\n', images: [] });
+		}
 	}
+
+	if (o.sceneNav && draftNotes.length) {
+		const mocLink = plan.mocPath ? '[[' + plan.mocPath.replace(/\.md$/, '') + '|Manuscript order]]' : '';
+		const noteByPath = new Map(entries.filter((e): e is PlannedNote => e.kind === 'note').map((e) => [e.path, e]));
+		draftNotes.forEach((cur, i) => {
+			const note = noteByPath.get(cur.path);
+			if (!note) return;
+			const prev = draftNotes[i - 1], next = draftNotes[i + 1];
+			const bits: string[] = [];
+			if (prev) bits.push('← [[' + prev.path.replace(/\.md$/, '') + '|' + prev.title.replace(/[|\][]/g, ' ') + ']]');
+			if (mocLink) bits.push(mocLink);
+			if (next) bits.push('[[' + next.path.replace(/\.md$/, '') + '|' + next.title.replace(/[|\][]/g, ' ') + ']] →');
+			if (!bits.length) return;
+			note.content = (note.content.trim() ? note.content.replace(/\s+$/, '') + '\n\n' : '') + bits.join(' · ') + '\n';
+		});
+	}
+
+	for (const s of slots) {
+		const sec = plan.sections[sectionOf(p, s.item)];
+		if (s.folderPath) sec.folders++;
+		if (s.notePath) sec.documents++;
+		if (s.filePath) sec.files++;
+	}
+	plan.binder = binderLines(p, o, wordsById);
 	plan.preview = previewParts.join('\n\n');
 	return plan;
 }
@@ -373,6 +463,38 @@ function isDraft(p: Project, it: BinderItem): boolean {
 	return !!draft && has(draft.children);
 }
 const countAll = (it: BinderItem): number => it.children.reduce((a, c) => a + 1 + countAll(c), 0);
+
+function sectionOf(p: Project, it: BinderItem): keyof Plan['sections'] {
+	const has = (l: BinderItem[]): boolean => l.some((x) => x === it || has(x.children));
+	for (const root of p.items) {
+		if (root !== it && !has(root.children)) continue;
+		if (root.type === 'DraftFolder') return 'draft';
+		if (root.type === 'ResearchFolder') return 'research';
+		if (root.type === 'TrashFolder') return 'trash';
+		return 'other';
+	}
+	return 'other';
+}
+
+const BINDER_CAP = 200;
+function binderLines(p: Project, o: ImportOptions, wordsById: Map<string, number>): BinderLine[] {
+	const out: BinderLine[] = [];
+	const walk = (list: BinderItem[], depth: number) => {
+		for (const it of list) {
+			if (out.length >= BINDER_CAP) return;
+			const title = it.title || (it.type === 'DraftFolder' ? 'Draft' : it.type === 'ResearchFolder' ? 'Research' : it.type === 'TrashFolder' ? 'Trash' : 'Untitled');
+			if (it.type === 'TrashFolder' && !o.includeTrash) { out.push({ depth, title: title + ' (not imported)', kind: 'skipped' }); continue; }
+			if (it.type === 'ResearchFolder' && !o.includeResearch) { out.push({ depth, title: title + ' (not imported)', kind: 'skipped' }); continue; }
+			const folder = it.children.length > 0 || it.type.endsWith('Folder');
+			const file = !folder && it.type !== 'Text' && it.type !== 'Folder';
+			const words = wordsById.get(it.id);
+			out.push({ depth, title, kind: folder ? 'folder' : file ? 'file' : 'document', words });
+			if (it.children.length) walk(it.children, depth + 1);
+		}
+	};
+	walk(p.items, 0);
+	return out;
+}
 
 /** Scrivener 3 linked comments / footnotes: content.comments XML with RTF bodies. Format 待查證 against more real projects. */
 async function readComments(p: Project, it: BinderItem): Promise<Map<string, { text: string; footnote: boolean }>> {
@@ -419,11 +541,21 @@ export function isoDate(s: string): string {
 	return m ? m[1] + 'T' + m[2] + m[3] + m[4] + ':' + m[5] : s.trim();
 }
 
-/** One-line summary for the preview dialog, and what Pro would add for this project. */
-export function summarize(plan: Plan, pro: ImportOptions['pro']): { line: string; proLines: string[]; notes: string[] } {
+function sectionBit(label: string, s: SectionCount): string {
 	const n = (c: number, w: string) => c + ' ' + w + (c === 1 ? '' : 's');
+	const bits = [s.documents ? n(s.documents, 'document') : '', s.folders ? n(s.folders, 'folder') : '', s.files ? n(s.files, 'file') : '',
+		s.words ? s.words.toLocaleString('en-US') + ' words' : ''].filter(Boolean);
+	return bits.length ? label + ': ' + bits.join(', ') : '';
+}
+
+/** Preview copy: project heading, Draft vs Research counts, what Pro would add, and binder lines. */
+export function summarize(plan: Plan, pro: ImportOptions['pro']): { heading: string; line: string; detail: string; proLines: string[]; notes: string[]; binder: string[] } {
+	const n = (c: number, w: string) => c + ' ' + w + (c === 1 ? '' : 's');
+	const heading = plan.projectName + ' · Scrivener ' + plan.version;
 	const line = [n(plan.documents, 'note'), plan.folders ? n(plan.folders, 'folder') : '', plan.files ? n(plan.files, 'file') : '', plan.images ? n(plan.images, 'image') : '',
 		plan.footnotes ? n(plan.footnotes, 'footnote') : '', plan.words.toLocaleString('en-US') + ' words'].filter(Boolean).join(' · ');
+	const detail = [sectionBit('Draft', plan.sections.draft), sectionBit('Research', plan.sections.research), sectionBit('Other folders', plan.sections.other),
+		sectionBit('Trash', plan.sections.trash)].filter(Boolean).join(' · ');
 	const f = plan.found;
 	const proLines: string[] = [];
 	if (f.synopses && !pro.metadata) proLines.push(n(f.synopses, 'synopsis').replace('synopsiss', 'synopses'));
@@ -434,5 +566,22 @@ export function summarize(plan: Plan, pro: ImportOptions['pro']): { line: string
 	if (f.snapshots && !pro.snapshots) proLines.push(n(f.snapshots, 'snapshot'));
 	const notes = [...plan.warnings];
 	if (plan.skipped.length) notes.push('Not imported: ' + plan.skipped.join(', ') + '.');
-	return { line, proLines, notes };
+	const binder = plan.binder.map((b) => '  '.repeat(b.depth) + b.title + (b.words ? ' · ' + b.words.toLocaleString('en-US') + (b.words === 1 ? ' word' : ' words') : ''));
+	return { heading, line, detail, proLines, notes, binder };
+}
+
+/** Sample of Pro-only content for the free preview. Empty when Pro is already keeping those items. */
+export function proPreviewLines(plan: Plan, pro: ImportOptions['pro']): string[] {
+	const lines: string[] = [];
+	const p = plan.proPreview;
+	if (!pro.metadata) {
+		for (const s of p.synopses) lines.push('Synopsis · ' + s.title + ': ' + s.text);
+		for (const m of p.metadata) {
+			const bits = [m.label ? 'label ' + m.label : '', m.status ? 'status ' + m.status : '', m.keywords.length ? 'keywords ' + m.keywords.join(', ') : ''].filter(Boolean);
+			if (bits.length) lines.push('Metadata · ' + m.title + ': ' + bits.join('; '));
+		}
+	}
+	if (!pro.docNotes) for (const n of p.docNotes) lines.push('Document notes · ' + n.title + ': ' + n.excerpt);
+	if (!pro.snapshots) for (const s of p.snapshots) lines.push('Snapshots · ' + s.title + ': ' + s.count);
+	return lines;
 }

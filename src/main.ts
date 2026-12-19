@@ -2,7 +2,7 @@ import {
 	App, ButtonComponent, FuzzyMatch, FuzzySuggestModal, Menu, Modal, Notice, Platform, Plugin, PluginSettingTab, Setting,
 	SettingDefinitionGroup, SettingDefinitionItem, TAbstractFile, TFile, TFolder, normalizePath, requestUrl, requireApiVersion,
 } from 'obsidian';
-import { filesFromZip, ImportOptions, openProject, Plan, planImport, ProjectFiles, ProjectOpenError, summarize } from './project';
+import { filesFromZip, ImportOptions, openProject, Plan, planImport, ProjectFiles, ProjectOpenError, proPreviewLines, summarize } from './project';
 import { XmlParser } from './xml';
 import { LicenseManager, DEFAULT_LICENSE_CONFIG } from './license/licenseManager';
 import { EMPTY_LICENSE, HttpPost, LicenseCache } from './license/types';
@@ -21,6 +21,9 @@ interface Settings {
 	includeTrash: boolean;
 	underline: boolean;
 	openAfter: boolean;
+	openMocAfter: boolean;
+	sceneNav: boolean;
+	wordCount: boolean;
 	/** Pro features the user wants when Pro is active. */
 	keepMetadata: boolean;
 	keepDocNotes: boolean;
@@ -37,6 +40,9 @@ const DEFAULTS: Settings = {
 	includeTrash: false,
 	underline: true,
 	openAfter: true,
+	openMocAfter: true,
+	sceneNav: true,
+	wordCount: true,
 	keepMetadata: true,
 	keepDocNotes: true,
 	keepComments: true,
@@ -123,11 +129,28 @@ class PreviewModal extends Modal {
 		this.setTitle('Import “' + this.source.name + '”');
 		contentEl.addClass('binderwise-preview');
 		const sum = summarize(this.plan, this.opts.pro);
+		contentEl.createEl('p', { cls: 'binderwise-heading', text: sum.heading });
 		contentEl.createEl('p', { cls: 'binderwise-stats', text: sum.line });
+		if (sum.detail) contentEl.createEl('p', { cls: 'binderwise-detail', text: sum.detail });
 		contentEl.createEl('p', { cls: 'binderwise-where', text: 'Creates the folder “' + this.plan.rootPath + '”. Nothing in your vault is overwritten.' });
+		if (sum.binder.length) {
+			const tree = contentEl.createEl('details', { cls: 'binderwise-binder' });
+			tree.createEl('summary', { text: 'Binder (' + this.plan.binder.length + (this.plan.binder.length === 1 ? ' item' : ' items') + ')' });
+			const ul = tree.createEl('ul');
+			for (const line of this.plan.binder) {
+				const words = line.words ? ' · ' + line.words.toLocaleString('en-US') + (line.words === 1 ? ' word' : ' words') : '';
+				ul.createEl('li', { cls: 'binderwise-binder-item binderwise-depth-' + Math.min(line.depth, 8), text: line.title + words });
+			}
+			if (this.plan.binder.length >= 200) tree.createEl('p', { cls: 'binderwise-where', text: 'Showing the first 200 binder items.' });
+		}
 		if (sum.proLines.length) {
 			const box = contentEl.createDiv({ cls: 'binderwise-pro-box' });
 			box.createEl('p', { text: 'This project also has ' + listJoin(sum.proLines) + '. The free version imports the text without them; Binderwise Pro keeps them.' });
+			const samples = proPreviewLines(this.plan, this.opts.pro);
+			if (samples.length) {
+				const ul = box.createEl('ul', { cls: 'binderwise-pro-samples' });
+				for (const line of samples) ul.createEl('li', { text: line });
+			}
 			new Setting(box).addButton((b) => b.setButtonText('See Binderwise Pro').onClick(() => { this.close(); this.plugin.openProSettings(); }));
 		}
 		if (sum.notes.length) {
@@ -147,10 +170,12 @@ class PreviewModal extends Modal {
 				this.importing = true;
 				b.setDisabled(true);
 				try {
-					const first = await this.plugin.writePlan(this.plan);
+					const written = await this.plugin.writePlan(this.plan);
 					this.close();
 					new Notice('Imported “' + this.source.name + '” into ' + this.plan.rootPath + '.');
-					if (first && this.plugin.settings.openAfter) await this.app.workspace.getLeaf(false).openFile(first);
+					const open = this.plugin.settings.openMocAfter && written.moc ? written.moc
+						: this.plugin.settings.openAfter ? written.first : null;
+					if (open) await this.app.workspace.getLeaf(false).openFile(open);
 				} catch (e) {
 					console.error('Binderwise: import failed', e);
 					new Notice('Could not import “' + this.source.name + '”: ' + ((e as Error).message || String(e)), 10000);
@@ -232,6 +257,7 @@ export default class BinderwisePlugin extends Plugin {
 		const pro = this.isPro();
 		return {
 			folder: s.folder, numberPrefix: s.numberPrefix, includeResearch: s.includeResearch, includeTrash: s.includeTrash, underline: s.underline,
+			sceneNav: s.sceneNav, wordCount: s.wordCount,
 			pro: { metadata: pro && s.keepMetadata, docNotes: pro && s.keepDocNotes, comments: pro && s.keepComments, links: pro && s.keepLinks, snapshots: pro && s.keepSnapshots },
 		};
 	}
@@ -292,8 +318,8 @@ export default class BinderwisePlugin extends Plugin {
 		}
 	}
 
-	/** Creates folders, notes, images and files. Never overwrites: taken names get a number. Returns the first note. */
-	async writePlan(plan: Plan): Promise<TFile | null> {
+	/** Creates folders, notes, images and files. Never overwrites: taken names get a number. Returns the first note and the manuscript-order note. */
+	async writePlan(plan: Plan): Promise<{ first: TFile | null; moc: TFile | null }> {
 		const exists = (p: string) => !!this.app.vault.getAbstractFileByPath(normalizePath(p));
 		const free = (p: string) => {
 			if (!exists(p)) return p;
@@ -302,6 +328,7 @@ export default class BinderwisePlugin extends Plugin {
 			for (let i = 1; ; i++) { const c = hasExt ? p.slice(0, dot) + ' ' + i + p.slice(dot) : p + ' ' + i; if (!exists(c)) return c; }
 		};
 		let first: TFile | null = null;
+		let moc: TFile | null = null;
 		for (const e of plan.entries) {
 			const path = normalizePath(e.path);
 			if (e.kind === 'folder') { await this.ensureFolder(path); continue; }
@@ -319,9 +346,10 @@ export default class BinderwisePlugin extends Plugin {
 			}
 			content = content.replace(/\uFDD0\d+\uFDD1/g, '');
 			const note = await this.app.vault.create(target, content);
-			if (!first && content.trim()) first = note;
+			if (!first && content.trim() && e.path !== plan.mocPath) first = note;
+			if (plan.mocPath && e.path === plan.mocPath) moc = note;
 		}
-		return first;
+		return { first, moc };
 	}
 
 	private async ensureFolder(path: string) {
@@ -442,7 +470,13 @@ class BinderwiseSettingTab extends PluginSettingTab {
 				build: (st) => st.addToggle((t) => t.setValue(s.includeTrash).onChange(async (v) => { s.includeTrash = v; await save(); })) },
 			{ name: 'Keep underline', desc: 'Underlined text is wrapped in <u>…</u>, which Obsidian shows as underline.',
 				build: (st) => st.addToggle((t) => t.setValue(s.underline).onChange(async (v) => { s.underline = v; await save(); })) },
-			{ name: 'Open the first note after import',
+			{ name: 'Previous and next scene links', desc: 'Adds Previous, Manuscript order and Next links at the end of each Draft note, in binder order.',
+				build: (st) => st.addToggle((t) => t.setValue(s.sceneNav).onChange(async (v) => { s.sceneNav = v; await save(); })) },
+			{ name: 'Word count on each note', desc: 'Adds a word_count property so you can sort and total scenes in the vault.',
+				build: (st) => st.addToggle((t) => t.setValue(s.wordCount).onChange(async (v) => { s.wordCount = v; await save(); })) },
+			{ name: 'Open the manuscript-order note after import',
+				build: (st) => st.addToggle((t) => t.setValue(s.openMocAfter).onChange(async (v) => { s.openMocAfter = v; await save(); })) },
+			{ name: 'Open the first note after import', desc: 'Used when the manuscript-order note is not opened.',
 				build: (st) => st.addToggle((t) => t.setValue(s.openAfter).onChange(async (v) => { s.openAfter = v; await save(); })) },
 		];
 		const more: Row[] = MORE_PLUGINS.map((p) => ({

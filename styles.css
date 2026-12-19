@@ -25,7 +25,23 @@
 .iw-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .iw-consent input[type="checkbox"]:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
 
-.binderwise-preview .binderwise-where { color: var(--text-muted); font-size: var(--font-ui-small); }
+.binderwise-preview .binderwise-heading { font-weight: var(--font-semibold); margin: 0 0 var(--size-4-1); }
+.binderwise-preview .binderwise-where,
+.binderwise-preview .binderwise-detail { color: var(--text-muted); font-size: var(--font-ui-small); }
+.binderwise-binder { margin: var(--size-4-2) 0; }
+.binderwise-binder summary { cursor: pointer; color: var(--text-muted); font-size: var(--font-ui-small); }
+.binderwise-binder ul { list-style: none; margin: var(--size-4-2) 0 0; padding: 0; max-height: 220px; overflow: auto; }
+.binderwise-binder-item { font-size: var(--font-ui-small); line-height: 1.45; }
+.binderwise-depth-1 { padding-left: 0.9em; }
+.binderwise-depth-2 { padding-left: 1.8em; }
+.binderwise-depth-3 { padding-left: 2.7em; }
+.binderwise-depth-4 { padding-left: 3.6em; }
+.binderwise-depth-5 { padding-left: 4.5em; }
+.binderwise-depth-6 { padding-left: 5.4em; }
+.binderwise-depth-7 { padding-left: 6.3em; }
+.binderwise-depth-8 { padding-left: 7.2em; }
 .binderwise-pro-box { border-left: 3px solid var(--interactive-accent); padding: var(--size-4-1) var(--size-4-3); margin: var(--size-4-2) 0; background: var(--background-secondary); border-radius: var(--radius-s); }
 .binderwise-pro-box p { margin: var(--size-4-1) 0; }
 .binderwise-pro-box .setting-item { border-top: none; padding: var(--size-4-1) 0; }
+.binderwise-pro-samples { margin: var(--size-4-1) 0 var(--size-4-2); padding-left: 1.2em; font-size: var(--font-ui-small); }
+.binderwise-pro-samples li { margin-bottom: 4px; }
