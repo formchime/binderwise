@@ -2,6 +2,9 @@
 
 Import a Scrivener project into Obsidian as folders and Markdown notes, in the same order as the Scrivener binder. Built for desktop and mobile. Everything is converted on your device: no Scrivener installation, no Pandoc, no account and no upload.
 
+![Binderwise before and after](https://formchime.com/assets/obsidian-gifs/binderwise-before-after.gif)
+*Before → after: Scrivener's random-ID folders become clean folders and notes in binder order inside Obsidian.*
+
 ![A Scrivener project imported as folders and notes in binder order](docs/imported-explorer.png)
 
 ![Import preview listing the synopsis, document notes and internal links that Binderwise Pro keeps](docs/preview-free.png)
