@@ -7,6 +7,10 @@ import { filesFromZip, openProject, planImport, summarize, proPreviewLines, Impo
 import { LicenseManager, DEFAULT_LICENSE_CONFIG } from '../src/license/licenseManager';
 import { EMPTY_LICENSE, HttpPost } from '../src/license/types';
 import { checkRegion, CHECKOUT_READY, CHECKOUT_URL } from '../src/license/checkout';
+import {
+	CROSS_PLUGIN_AFTER, CROSS_PLUGIN_BEFORE, CROSS_PLUGIN_IMPORTWISE, CROSS_PLUGIN_MID, CROSS_PLUGIN_PASSAGEWISE,
+	DONT_SHOW_AGAIN_LABEL, PREVIEW_FINISH_FIRST, SEE_PRO_LABEL, crossPluginVisible, importOfferText, renderCrossPluginLine, renderImportOffer,
+} from '../src/importOffer';
 
 let passed = 0;
 const failures: string[] = [];
@@ -351,6 +355,60 @@ test('License: with real IDs, only the Binderwise benefit unlocks Pro', async ()
 	assert(right.isPro(), 'matching benefit unlocks');
 	eq(await checkRegion(async () => ({ status: 200, json: { blocked: true } }), 10, () => new Promise(() => {})), 'blocked');
 	eq(await checkRegion(async () => ({ status: 500, json: null }), 10, () => new Promise(() => {})), 'error');
+});
+
+/* ---------- Import offer ---------- */
+
+test('Import offer: shows only for a free import with skipped Pro items', () => {
+	const base = { isPro: false, dismissed: false, shownThisSession: false, proLines: ['1 synopsis', '1 document note'] };
+	eq(importOfferText(base), 'This project had 1 synopsis and 1 document note that Binderwise Pro keeps.');
+	eq(importOfferText({ ...base, proLines: ['1 synopsis'] }), 'This project had 1 synopsis that Binderwise Pro keeps.');
+	eq(importOfferText({ ...base, proLines: [] }), null);
+	eq(importOfferText({ ...base, isPro: true }), null);
+	eq(importOfferText({ ...base, dismissed: true }), null);
+	eq(importOfferText({ ...base, shownThisSession: true }), null);
+	eq(SEE_PRO_LABEL, 'See Binderwise Pro');
+	eq(DONT_SHOW_AGAIN_LABEL, "Don't show again");
+	eq(PREVIEW_FINISH_FIRST, 'Finish this import first, then open Settings → Binderwise to unlock Pro.');
+	eq(crossPluginVisible(false, true), true);
+	eq(crossPluginVisible(true, true), false);
+	eq(crossPluginVisible(false, false), false);
+});
+
+test('Import offer: notice buttons and the cross-plugin line', () => {
+	class El {
+		children: El[] = []; cls = ''; text = ''; attrs: Record<string, string> = {}; tag = 'div';
+		private l: Array<(ev: { preventDefault: () => void }) => void> = [];
+		createDiv(o?: { cls?: string; text?: string }): El { return this.createEl('div', o); }
+		createSpan(o?: { cls?: string; text?: string }): El { return this.createEl('span', o); }
+		createEl(tag: string, o?: { cls?: string; text?: string; attr?: Record<string, string> }): El {
+			const n = new El(); n.tag = tag; n.cls = o?.cls ?? ''; n.text = o?.text ?? ''; n.attrs = { ...(o?.attr ?? {}) }; this.children.push(n); return n;
+		}
+		addEventListener(_t: 'click', fn: (ev: { preventDefault: () => void }) => void): void { this.l.push(fn); }
+		click(): void { for (const f of this.l) f({ preventDefault() {} }); }
+	}
+	const root = new El();
+	let opened = 0, dismissed = 0;
+	const box = renderImportOffer(root, 'X', { open: () => { opened++; }, dismiss: () => { dismissed++; } });
+	const all = (n: El): El[] => [n, ...n.children.flatMap(all)];
+	const buttons = all(box).filter((n) => n.tag === 'button');
+	eq(box.cls, 'binderwise-notice-pro');
+	eq(box.children[0]?.text, 'X');
+	eq(buttons.length, 2);
+	eq(buttons[0]?.text, SEE_PRO_LABEL);
+	eq(buttons[1]?.text, DONT_SHOW_AGAIN_LABEL);
+	buttons[0]?.click(); buttons[1]?.click();
+	eq(opened, 1); eq(dismissed, 1);
+	const openedUrls: string[] = [];
+	const line = renderCrossPluginLine(root, (u) => { openedUrls.push(u); });
+	const text = all(line).map((n) => n.text).join('');
+	eq(text, CROSS_PLUGIN_BEFORE + CROSS_PLUGIN_IMPORTWISE + CROSS_PLUGIN_MID + CROSS_PLUGIN_PASSAGEWISE + CROSS_PLUGIN_AFTER);
+	const links = all(line).filter((n) => n.tag === 'a');
+	eq(links.length, 2);
+	eq(links[0]?.attrs.href, 'obsidian://show-plugin?id=importwise');
+	eq(links[1]?.attrs.href, 'obsidian://show-plugin?id=passagewise');
+	links[0]?.click(); links[1]?.click();
+	eq(openedUrls.join(','), 'obsidian://show-plugin?id=importwise,obsidian://show-plugin?id=passagewise');
 });
 
 void Promise.all(jobs).then(() => {
