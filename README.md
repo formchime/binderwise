@@ -2,6 +2,12 @@
 
 Import a Scrivener project into Obsidian as folders and Markdown notes, in the same order as the Scrivener binder. Built for desktop and mobile. Everything is converted on your device: no Scrivener installation, no Pandoc, no account and no upload.
 
+![A Scrivener project imported as folders and notes in binder order](docs/imported-explorer.png)
+
+![Import preview listing the synopsis, document notes and internal links that Binderwise Pro keeps](docs/preview-free.png)
+
+![A Pro import: synopsis, label, status and keywords as note properties, document notes as a callout](docs/pro-note.png)
+
 **Optional payments.** Importing the text, folders, formatting, footnotes, images and research files of a project is free, with no time limit. An optional one-time Pro upgrade also keeps synopses, labels, status, keywords and custom metadata, document notes, comments and inline annotations, internal links and snapshots. See [Pro](#pro) below.
 
 ## Install
@@ -68,7 +74,7 @@ Not imported: text colours, fonts, highlights, tables drawn in Scrivener (not ch
 
 Binderwise Pro is a one-time purchase of US$12 (plus tax where it applies), with no subscription. Details and the buy button are on the [Binderwise page](https://formchime.com/binderwise/#pro). It adds the Pro rows in the table above. Each Pro feature can be switched off in settings. The free features will stay free.
 
-When a project you import has synopses, metadata, document notes, comments, internal links or snapshots, the preview says how many, shows short samples of that material, and offers **See Binderwise Pro**. The free import still writes only the text.
+When a project you import has synopses, metadata, document notes, comments, internal links or snapshots, the preview says how many, shows short samples of that material, and offers **See Binderwise Pro**. Choosing it keeps the preview open so Import still writes the project. The free import still writes only the text.
 
 Pro will not be sold in Japan. After you buy, Polar emails you a license key; paste it into the plugin's settings and press **Activate**. One key works on up to 5 devices.
 
@@ -84,9 +90,9 @@ Pro will not be sold in Japan. After you buy, Polar emails you a license key; pa
 
 No account is needed to use the plugin. Buying Pro happens on Polar's checkout page (Polar is the merchant of record), which asks for an email address for the receipt and license key.
 
-## More from Smallbench Labs
+## More from FormChime
 
-The settings tab has a **More from Smallbench Labs** section with plain links to our other plugins (Importwise, Docxwise, Passagewise and Streakwise). It is static text inside the plugin's own settings: nothing is loaded from the internet and nothing is tracked.
+The settings tab has a **More from FormChime** section with plain links to our other plugins (Importwise, Docxwise, Passagewise and Streakwise). It is static text inside the plugin's own settings: nothing is loaded from the internet and nothing is tracked.
 
 ## Privacy
 

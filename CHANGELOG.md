@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- README screenshots show an imported project, the free preview, and a Pro note.
+- The plugin listing and settings use the author name FormChime.
+- See Binderwise Pro in the import preview keeps the preview open, so Import still writes the project.
+- After a free import that left out Pro-only items, the completion notice adds one line saying what Binderwise Pro keeps, with See Binderwise Pro and Don't show again. At most once per session, never when Pro is on, and never again after Don't show again.
+- Free users see one line pointing to Importwise and Passagewise. Nothing is loaded from the internet and nothing is tracked.
+
 ## 0.2.0
 
 - The import preview now names the project, splits Draft vs Research counts, and shows a binder tree with word counts before anything is written.

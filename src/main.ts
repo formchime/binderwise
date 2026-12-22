@@ -13,6 +13,10 @@ import { ConsentState, openCheckoutIfConsented } from './license/consent';
 import { buildConsentBlock } from './license/consentUi';
 import { obsidianHttpGetJson } from './license/obsidianHttp';
 import { appLocalStore, buildDeviceLabel, getDeviceCode } from './license/deviceLabel';
+import {
+	PREVIEW_FINISH_FIRST, SEE_PRO_LABEL, crossPluginVisible, importOfferText,
+	renderCrossPluginLine, renderImportOffer,
+} from './importOffer';
 
 interface Settings {
 	folder: string;
@@ -30,6 +34,8 @@ interface Settings {
 	keepComments: boolean;
 	keepLinks: boolean;
 	keepSnapshots: boolean;
+	/** The Pro line in the import notice was turned off with "Don't show again". */
+	importOfferDismissed: boolean;
 	license: LicenseCache;
 }
 
@@ -48,10 +54,11 @@ const DEFAULTS: Settings = {
 	keepComments: true,
 	keepLinks: true,
 	keepSnapshots: true,
+	importOfferDismissed: false,
 	license: { ...EMPTY_LICENSE },
 };
 
-/** Other Smallbench Labs plugins, shown as plain links in settings (static, no network). */
+/** Other FormChime plugins, shown as plain links in settings (static, no network). */
 const MORE_PLUGINS = [
 	{ id: 'importwise', name: 'Importwise', desc: 'Import Word .docx files as clean Markdown notes.' },
 	{ id: 'docxwise', name: 'Docxwise', desc: 'Export notes to clean .docx files without Pandoc.' },
@@ -120,7 +127,7 @@ class ProjectPickerModal extends FuzzySuggestModal<PickItem> {
 }
 
 /** Shows what will be created, and what Pro would keep for this project, before anything is written. */
-class PreviewModal extends Modal {
+export class PreviewModal extends Modal {
 	private importing = false;
 	constructor(private plugin: BinderwisePlugin, private source: Source, private plan: Plan, private opts: ImportOptions) { super(plugin.app); }
 
@@ -151,7 +158,17 @@ class PreviewModal extends Modal {
 				const ul = box.createEl('ul', { cls: 'binderwise-pro-samples' });
 				for (const line of samples) ul.createEl('li', { text: line });
 			}
-			new Setting(box).addButton((b) => b.setButtonText('See Binderwise Pro').onClick(() => { this.close(); this.plugin.openProSettings(); }));
+			new Setting(box).addButton((b) => b.setButtonText(SEE_PRO_LABEL).onClick(() => {
+				// Settings is a modal too, and Obsidian shows one modal at a time. Stay in this
+				// preview so Import still writes the project, and say where to open Pro afterwards.
+				if (!box.querySelector('.binderwise-preview-next')) {
+					box.createEl('p', { cls: 'binderwise-preview-next', text: PREVIEW_FINISH_FIRST });
+				}
+				contentEl.querySelector<HTMLElement>('.mod-cta')?.focus();
+			}));
+			if (crossPluginVisible(this.plugin.isPro(), true)) {
+				renderCrossPluginLine(contentEl, (u) => { window.open(u); });
+			}
 		}
 		if (sum.notes.length) {
 			const ul = contentEl.createEl('ul', { cls: 'binderwise-warnings' });
@@ -172,7 +189,31 @@ class PreviewModal extends Modal {
 				try {
 					const written = await this.plugin.writePlan(this.plan);
 					this.close();
-					new Notice('Imported “' + this.source.name + '” into ' + this.plan.rootPath + '.');
+					const message = 'Imported “' + this.source.name + '” into ' + this.plan.rootPath + '.';
+					const offer = importOfferText({
+						isPro: this.plugin.isPro(),
+						dismissed: this.plugin.settings.importOfferDismissed,
+						shownThisSession: this.plugin.importOfferShown,
+						proLines: summarize(this.plan, this.opts.pro).proLines,
+					});
+					if (offer) {
+						const fragment = createFragment();
+						fragment.appendText(message);
+						let notice: Notice | undefined;
+						renderImportOffer(fragment, offer, {
+							open: () => { notice?.hide(); this.plugin.openProSettings(); },
+							dismiss: () => {
+								notice?.hide();
+								this.plugin.settings.importOfferDismissed = true;
+								void this.plugin.saveSettings();
+							},
+						});
+						if (crossPluginVisible(this.plugin.isPro(), true)) {
+							renderCrossPluginLine(fragment, (u) => { window.open(u); });
+						}
+						this.plugin.importOfferShown = true;
+						notice = new Notice(fragment, 15000);
+					} else new Notice(message);
 					const open = this.plugin.settings.openMocAfter && written.moc ? written.moc
 						: this.plugin.settings.openAfter ? written.first : null;
 					if (open) await this.app.workspace.getLeaf(false).openFile(open);
@@ -209,6 +250,9 @@ export default class BinderwisePlugin extends Plugin {
 	deviceCode = '';
 	deviceLabel = '';
 	private busy = false;
+	private settingTab!: BinderwiseSettingTab;
+	/** Post-import Pro line already shown this session. Not saved. */
+	importOfferShown = false;
 
 	async onload() {
 		await this.loadSettings();
@@ -239,16 +283,17 @@ export default class BinderwisePlugin extends Plugin {
 				menu.addItem((item) => item.setTitle('Import as Scrivener project').setIcon('book-open-text').onClick(() => void this.importSource(this.vaultSource(file))));
 			}
 		}));
-		this.addSettingTab(new BinderwiseSettingTab(this.app, this));
+		this.settingTab = new BinderwiseSettingTab(this.app, this);
+		this.addSettingTab(this.settingTab);
 		if (this.settings.license.key) this.app.workspace.onLayoutReady(() => { void this.license.onLoad(); });
 	}
 
 	isPro(): boolean { return this.license.isPro(); }
 
-	/** Opens this plugin's settings tab, where Pro can be bought or a key entered. */
+	/** Opens this plugin's settings tab on the Pro section, where Pro can be bought or a key entered. */
 	openProSettings() {
 		const setting = (this.app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
-		if (setting) { setting.open(); setting.openTabById(this.manifest.id); }
+		if (setting) { setting.open(); setting.openTabById(this.manifest.id); this.settingTab.scrollToPro(); }
 		else new Notice('Open Settings → Binderwise to get Pro or enter a license key.');
 	}
 
@@ -386,6 +431,11 @@ class BinderwiseSettingTab extends PluginSettingTab {
 
 	hide(): void { this.buyGate = null; this.consent = null; }
 
+	scrollToPro(): void {
+		const root = this.containerEl as { querySelector?: (sel: string) => { scrollIntoView?: (opts?: ScrollIntoViewOptions) => void } | null };
+		root.querySelector?.('.binderwise-pro-section')?.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+	}
+
 	private refresh(): void {
 		if (requireApiVersion('1.13.0')) this.update();
 		else this.renderLegacy();
@@ -401,7 +451,8 @@ class BinderwiseSettingTab extends PluginSettingTab {
 			: lic.state.status === 'invalid' ? 'Pro is locked: this key isn\'t active.' : 'You\'re on the free version. Text, folders, footnotes, images and research files import for free.';
 		rows.push({ name: 'Status', desc: lic.state.message ? `${status} ${lic.state.message}` : status,
 			// No region request at all while checkout is not ready.
-			build: () => {
+			build: (st) => {
+				st.setClass('binderwise-pro-section');
 				if (!CHECKOUT_READY || pro) return;
 				const gate = this.buyGate ?? (this.buyGate = new BuyGate(obsidianHttpGetJson));
 				void gate.ensure(() => this.refresh());
@@ -483,7 +534,7 @@ class BinderwiseSettingTab extends PluginSettingTab {
 			name: p.name, desc: p.desc,
 			build: (st: Setting) => st.addButton((b) => b.setButtonText('View').onClick(() => { window.open(`obsidian://show-plugin?id=${p.id}`); })),
 		}));
-		return [{ rows: general }, { heading: 'Pro', rows: this.proRows() }, { heading: 'More from Smallbench Labs', rows: more }];
+		return [{ rows: general }, { heading: 'Pro', rows: this.proRows() }, { heading: 'More from FormChime', rows: more }];
 	}
 
 	private static fill(st: Setting, r: Row): void | (() => void) {

@@ -2,13 +2,22 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
 import { DOMParser } from '@xmldom/xmldom';
-import { App, TFile, notices } from './obsidian-mock';
-import BinderwisePlugin, { Source } from '../src/main';
+import { App, MockEl, TFile, createFragment, focusedEl, noticeButtons, notices, openedModals } from './obsidian-mock';
+import BinderwisePlugin, { PreviewModal, Source } from '../src/main';
 import { filesFromZip } from '../src/project';
 import { CHECKOUT_READY } from '../src/license/checkout';
+import { PREVIEW_FINISH_FIRST } from '../src/importOffer';
 
 (globalThis as unknown as { DOMParser: unknown }).DOMParser = DOMParser;
 (globalThis as unknown as { window: unknown }).window = { setTimeout, open: () => {} };
+(globalThis as unknown as { createFragment: typeof createFragment }).createFragment = createFragment;
+const allText = (el: MockEl): string => el.textContent + el.children.map(allText).join('');
+const buttons = (el: MockEl): MockEl[] => {
+	const out: MockEl[] = [];
+	const walk = (n: MockEl) => { if (n.tag === 'button') out.push(n); for (const c of n.children) walk(c); };
+	walk(el);
+	return out;
+};
 const fail = (m: string) => { console.error('not ok - ' + m); process.exit(1); };
 const assert = (c: unknown, m: string) => { if (!c) fail(m); };
 
@@ -52,6 +61,24 @@ void (async () => {
 	assert(plan!.proPreview.synopses.some((s) => s.text.includes('Mara arrives')), 'free preview samples synopsis without writing it');
 	assert(plan!.sections.draft.documents === 2 && plan!.sections.research.files === 1, 'draft vs research counts');
 
+	const preview = openedModals.at(-1);
+	assert(preview instanceof PreviewModal, 'import opens a preview');
+	assert(allText(preview.contentEl).includes('Binderwise Pro keeps them'), allText(preview.contentEl));
+	assert(allText(preview.contentEl).includes('Moving other files?'), 'cross-plugin line under the Pro prompt');
+	assert(allText(preview.contentEl).includes('Importwise') && allText(preview.contentEl).includes('Passagewise'), allText(preview.contentEl));
+	const seePro = buttons(preview.contentEl).find((b) => b.textContent === 'See Binderwise Pro');
+	assert(seePro, 'preview offers See Binderwise Pro');
+	const opened: string[] = [];
+	app.setting = { open() { opened.push('open'); }, openTabById(id) { opened.push(id); } };
+	seePro.click();
+	assert(opened.length === 0, 'seeing Pro in the preview does not open settings');
+	assert(allText(preview.contentEl).includes(PREVIEW_FINISH_FIRST), allText(preview.contentEl));
+	assert(preview.contentEl.querySelectorAll('.binderwise-preview-next').length === 1, 'one finish-first line');
+	seePro.click();
+	assert(preview.contentEl.querySelectorAll('.binderwise-preview-next').length === 1, 'second click does not add another line');
+	assert(focusedEl?.textContent === 'Import' && focusedEl.hasClass('mod-cta'), 'focus stays on Import');
+	assert(app.vault.files.size === 0, 'seeing Pro does not write the project');
+
 	const written = await plugin.writePlan(plan!);
 	const first = written.first;
 	const paths = [...app.vault.files.keys()].sort();
@@ -66,6 +93,58 @@ void (async () => {
 	assert(opening.includes('Manuscript order') && opening.includes('02 Opening'), 'scene navigation on first draft note: ' + opening);
 	assert(written.moc && written.moc.path === 'Novel/Novel - manuscript order.md', 'manuscript note returned');
 	assert(first && first.path === 'Novel/Draft/01 Opening.md', 'first note ' + first?.path);
+
+	// Completing the preview Import writes the project and, once per session, offers Pro.
+	const offerPluginApp = new App();
+	const offerPlugin = new BinderwisePlugin(offerPluginApp as never, { id: 'binderwise' } as never);
+	(offerPlugin as unknown as { app: App }).app = offerPluginApp;
+	await offerPlugin.onload();
+	offerPluginApp.setting = { open() { opened.push('open'); }, openTabById(id) { opened.push(id); } };
+	await offerPlugin.importSource(zipSource('Novel.zip', novelZip()));
+	const offerPreview = openedModals.at(-1);
+	assert(offerPreview instanceof PreviewModal, 'offer import opens a preview');
+	const importBtn = buttons(offerPreview.contentEl).find((b) => b.textContent === 'Import');
+	assert(importBtn, 'import button');
+	const offerAt = notices.length;
+	const offerButtonsAt = noticeButtons.length;
+	await importBtn.click();
+	const offerNotice = notices[offerAt] ?? '';
+	assert(/Imported “Novel\.zip” into Novel/.test(offerNotice), offerNotice);
+	assert(/that Binderwise Pro keeps/.test(offerNotice), offerNotice);
+	assert(offerNotice.includes('Moving other files?'), offerNotice);
+	const seeImported = noticeButtons.slice(offerButtonsAt).filter((b) => b.text === 'See Binderwise Pro');
+	const dismissImported = noticeButtons.slice(offerButtonsAt).filter((b) => b.text === "Don't show again");
+	assert(seeImported.length === 1 && dismissImported.length === 1, `offer buttons see=${seeImported.length} dismiss=${dismissImported.length}`);
+	assert(offerPlugin.importOfferShown === true, 'shown once this session');
+	opened.length = 0;
+	seeImported[0]!.click();
+	assert(opened.join(',') === 'open,binderwise', `import offer opened ${opened.join(',')}`);
+	const sessionAt = noticeButtons.length;
+	const sessionNotices = notices.length;
+	await offerPlugin.importSource(zipSource('Novel.zip', novelZip()));
+	const sessionPreview = openedModals.at(-1);
+	assert(sessionPreview instanceof PreviewModal, 'second import opens a preview');
+	const sessionImport = buttons(sessionPreview.contentEl).find((b) => b.textContent === 'Import');
+	assert(sessionImport, 'second import button');
+	await sessionImport.click();
+	assert(notices[sessionNotices]?.startsWith('Imported '), notices[sessionNotices] ?? '');
+	assert(!/that Binderwise Pro keeps/.test(notices[sessionNotices] ?? ''), 'once per session');
+	assert(!noticeButtons.slice(sessionAt).some((b) => b.text === 'See Binderwise Pro'), 'no second See Binderwise Pro');
+	offerPlugin.importOfferShown = false;
+	dismissImported[0]!.click();
+	assert(offerPlugin.settings.importOfferDismissed === true, 'dismissed');
+	const saved = JSON.stringify((offerPlugin as unknown as { data: unknown }).data ?? {});
+	assert(saved.includes('"importOfferDismissed":true'), saved);
+	const dismissedAt = noticeButtons.length;
+	const dismissedNotices = notices.length;
+	await offerPlugin.importSource(zipSource('Novel.zip', novelZip()));
+	const dismissedPreview = openedModals.at(-1);
+	assert(dismissedPreview instanceof PreviewModal, 'dismissed import opens a preview');
+	const dismissedImport = buttons(dismissedPreview.contentEl).find((b) => b.textContent === 'Import');
+	assert(dismissedImport, 'dismissed import button');
+	await dismissedImport.click();
+	assert(notices[dismissedNotices]?.startsWith('Imported '), notices[dismissedNotices] ?? '');
+	assert(!noticeButtons.slice(dismissedAt).some((b) => b.text === 'See Binderwise Pro' || b.text === "Don't show again"), 'dismissed import has no offer');
 	const moc = (app.vault.getAbstractFileByPath('Novel/Novel - manuscript order.md') as TFile).data as string;
 	assert(moc.includes('2 scenes'), 'manuscript summary: ' + moc);
 
