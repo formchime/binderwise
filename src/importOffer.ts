@@ -14,9 +14,13 @@ export const CROSS_PLUGIN_BEFORE = 'Moving other files? ';
 export const CROSS_PLUGIN_IMPORTWISE = 'Importwise';
 export const CROSS_PLUGIN_MID = ' imports Word/Google Docs, ';
 export const CROSS_PLUGIN_PASSAGEWISE = 'Passagewise';
-export const CROSS_PLUGIN_AFTER = ' imports Kindle/Kobo highlights.';
+export const CROSS_PLUGIN_AFTER = ' imports Kindle/Kobo highlights';
 export const IMPORTWISE_PLUGIN_URL = 'obsidian://show-plugin?id=importwise';
+export const CROSS_PLUGIN_MID2 = ', ';
+export const CROSS_PLUGIN_SHEETWISE = 'Sheetwise';
+export const CROSS_PLUGIN_AFTER2 = ' imports Excel/CSV.';
 export const PASSAGEWISE_PLUGIN_URL = 'obsidian://show-plugin?id=passagewise';
+export const SHEETWISE_PLUGIN_URL = 'obsidian://show-plugin?id=sheetwise';
 
 export interface ImportOfferInput {
 	isPro: boolean;
@@ -59,7 +63,7 @@ export function renderImportOffer<T extends OfferParent>(parent: T, text: string
 	return box;
 }
 
-/** One plain-text line with two in-app plugin links. No network and no tracking. */
+/** One plain-text line with three in-app plugin links (Importwise, Passagewise, Sheetwise). No network and no tracking. */
 export function renderCrossPluginLine<T extends OfferParent>(parent: T, openUrl: (url: string) => void): T {
 	const line = parent.createEl('p', { cls: 'binderwise-cross-plugin' }) as T;
 	line.createSpan({ text: CROSS_PLUGIN_BEFORE });
@@ -69,5 +73,9 @@ export function renderCrossPluginLine<T extends OfferParent>(parent: T, openUrl:
 	const passagewise = line.createEl('a', { text: CROSS_PLUGIN_PASSAGEWISE, attr: { href: PASSAGEWISE_PLUGIN_URL } });
 	passagewise.addEventListener('click', (ev) => { ev.preventDefault(); openUrl(PASSAGEWISE_PLUGIN_URL); });
 	line.createSpan({ text: CROSS_PLUGIN_AFTER });
+	line.createSpan({ text: CROSS_PLUGIN_MID2 });
+	const sheetwise = line.createEl('a', { text: CROSS_PLUGIN_SHEETWISE, attr: { href: SHEETWISE_PLUGIN_URL } });
+	sheetwise.addEventListener('click', (ev) => { ev.preventDefault(); openUrl(SHEETWISE_PLUGIN_URL); });
+	line.createSpan({ text: CROSS_PLUGIN_AFTER2 });
 	return line;
 }

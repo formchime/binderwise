@@ -8,7 +8,7 @@ import { LicenseManager, DEFAULT_LICENSE_CONFIG } from '../src/license/licenseMa
 import { EMPTY_LICENSE, HttpPost } from '../src/license/types';
 import { checkRegion, CHECKOUT_READY, CHECKOUT_URL } from '../src/license/checkout';
 import {
-	CROSS_PLUGIN_AFTER, CROSS_PLUGIN_BEFORE, CROSS_PLUGIN_IMPORTWISE, CROSS_PLUGIN_MID, CROSS_PLUGIN_PASSAGEWISE,
+	CROSS_PLUGIN_AFTER, CROSS_PLUGIN_AFTER2, CROSS_PLUGIN_BEFORE, CROSS_PLUGIN_IMPORTWISE, CROSS_PLUGIN_MID, CROSS_PLUGIN_MID2, CROSS_PLUGIN_PASSAGEWISE, CROSS_PLUGIN_SHEETWISE,
 	DONT_SHOW_AGAIN_LABEL, PREVIEW_FINISH_FIRST, SEE_PRO_LABEL, crossPluginVisible, importOfferText, renderCrossPluginLine, renderImportOffer,
 } from '../src/importOffer';
 
@@ -402,13 +402,15 @@ test('Import offer: notice buttons and the cross-plugin line', () => {
 	const openedUrls: string[] = [];
 	const line = renderCrossPluginLine(root, (u) => { openedUrls.push(u); });
 	const text = all(line).map((n) => n.text).join('');
-	eq(text, CROSS_PLUGIN_BEFORE + CROSS_PLUGIN_IMPORTWISE + CROSS_PLUGIN_MID + CROSS_PLUGIN_PASSAGEWISE + CROSS_PLUGIN_AFTER);
+	eq(text, CROSS_PLUGIN_BEFORE + CROSS_PLUGIN_IMPORTWISE + CROSS_PLUGIN_MID + CROSS_PLUGIN_PASSAGEWISE + CROSS_PLUGIN_AFTER + CROSS_PLUGIN_MID2 + CROSS_PLUGIN_SHEETWISE + CROSS_PLUGIN_AFTER2);
 	const links = all(line).filter((n) => n.tag === 'a');
-	eq(links.length, 2);
+	eq(links.length, 3);
+	eq(links[2]?.attrs.href, 'obsidian://show-plugin?id=sheetwise');
 	eq(links[0]?.attrs.href, 'obsidian://show-plugin?id=importwise');
 	eq(links[1]?.attrs.href, 'obsidian://show-plugin?id=passagewise');
 	links[0]?.click(); links[1]?.click();
-	eq(openedUrls.join(','), 'obsidian://show-plugin?id=importwise,obsidian://show-plugin?id=passagewise');
+	links[2]?.click();
+	eq(openedUrls.join(','), 'obsidian://show-plugin?id=importwise,obsidian://show-plugin?id=passagewise,obsidian://show-plugin?id=sheetwise');
 });
 
 void Promise.all(jobs).then(() => {

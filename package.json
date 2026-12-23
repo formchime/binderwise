@@ -1,6 +1,6 @@
 {
 	"name": "binderwise",
-	"version": "0.2.1",
+	"version": "0.2.2",
 	"description": "Import Scrivener 3 and 2 projects as notes and folders in binder order, with formatting, footnotes, images and research files. Works on desktop and mobile.",
 	"scripts": {
 		"build": "tsc --noEmit -p . && node esbuild.config.mjs production",

@@ -64,7 +64,17 @@ const MORE_PLUGINS = [
 	{ id: 'docxwise', name: 'Docxwise', desc: 'Export notes to clean .docx files without Pandoc.' },
 	{ id: 'passagewise', name: 'Passagewise', desc: 'Import ebook highlights into one note per book, without duplicates.' },
 	{ id: 'streakwise', name: 'Streakwise', desc: 'A habit heatmap and streak tracker for your daily notes.' },
+	{ id: 'sheetwise', name: 'Sheetwise', desc: 'Import Excel and CSV files as Markdown tables or notes with properties.' },
 ];
+
+/** US$39 six-plugin bundle page. Static link to formchime.com, opened in a new window like the Terms link; nothing is fetched. */
+export const BUNDLE_URL = 'https://formchime.com/obsidian-bundle/';
+export const BUNDLE_ROW_NAME = 'Obsidian Pro Bundle: 6 plugins, US$39';
+export const BUNDLE_ROW_DESC = 'One purchase unlocks Pro in all six FormChime plugins: Binderwise, Sheetwise, Importwise, Passagewise, Streakwise and Docxwise. US$39 once instead of US$76 bought separately. Polar sends one license key per plugin.';
+function bundleRow(visible?: () => boolean): Row {
+	return { name: BUNDLE_ROW_NAME, desc: BUNDLE_ROW_DESC, visible,
+		build: (st: Setting) => st.addButton((b) => b.setButtonText('See the bundle').onClick(() => { window.open(BUNDLE_URL); })) };
+}
 
 const PRO_SUMMARY = 'synopses, labels, status, keywords and custom metadata as properties; document notes; comments and inline annotations; internal links as wikilinks; snapshots';
 
@@ -486,6 +496,8 @@ class BinderwiseSettingTab extends PluginSettingTab {
 		];
 		const keyFirst = !!lic.state.key;
 		if (!keyFirst) rows.push(...buyRows);
+		// Bundle entry in the Pro upgrade area, for free users only (no popup).
+		rows.push(bundleRow(() => !pro));
 		rows.push({ name: 'This device', visible: () => !!lic.state.key, desc: `Device code ${this.plugin.deviceCode}. In the Polar customer portal this device is listed as "${this.plugin.deviceLabel}".` });
 		this.keyDraft = lic.state.key;
 		rows.push({ name: 'License key',
@@ -534,6 +546,7 @@ class BinderwiseSettingTab extends PluginSettingTab {
 			name: p.name, desc: p.desc,
 			build: (st: Setting) => st.addButton((b) => b.setButtonText('View').onClick(() => { window.open(`obsidian://show-plugin?id=${p.id}`); })),
 		}));
+		more.push(bundleRow());
 		return [{ rows: general }, { heading: 'Pro', rows: this.proRows() }, { heading: 'More from FormChime', rows: more }];
 	}
 
