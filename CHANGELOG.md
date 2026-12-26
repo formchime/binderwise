@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- The bundle row in the Pro area and in More from FormChime now offers the Obsidian Pro Bundle as a clear alternative: six Pro licenses, including Binderwise Pro, US$39 once. Buying Binderwise Pro on its own stays US$12. The README Pro section says the same.
+
 ## 0.2.2
 
 - Settings adds the US$39 six-plugin bundle (Binderwise, Sheetwise, Importwise, Passagewise, Streakwise and Docxwise; US$39 once instead of US$76) as a plain row in the Pro area for free users and in More from FormChime, which also links Sheetwise. No popup.
